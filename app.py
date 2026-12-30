@@ -4,6 +4,7 @@ import pickle
 import pandas as pd
 from sensor import simulate_sensor_reading
 from smell_model import SmellModel
+from sklearn.ensemble import RandomForestClassifier
 
 st.set_page_config(page_title="AI That Can Smell", page_icon="👃")
 st.title("👃 AI That Can Smell")
@@ -13,12 +14,18 @@ st.write("Pick a scent. The simulated electronic nose will sniff it, guess what 
 with open('samples.json', 'r') as f:
     samples = json.load(f)
 
-try:
-    with open('nose_model.pkl', 'rb') as f:
-        nose_model = pickle.load(f)
-except FileNotFoundError:
-    st.error("Nose model not found. Please run 'python train_nose.py' in your terminal first.")
-    st.stop()
+@st.cache_resource
+def get_nose_model(samples_dict):
+    X, y = [], []
+    for label, molecules in samples_dict.items():
+        for _ in range(200):
+            X.append(simulate_sensor_reading(molecules, noise_level=0.05))
+            y.append(label)
+    clf = RandomForestClassifier(n_estimators=100, random_state=42)
+    clf.fit(X, y)
+    return clf
+
+nose_model = get_nose_model(samples)
 
 smell_model = SmellModel()
 
