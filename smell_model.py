@@ -1,77 +1,123 @@
-import pubchempy as pcp
+import os
 import numpy as np
+import pandas as pd
+import pubchempy as pcp
+from rdkit import Chem
+from rdkit.Chem import AllChem, Draw
+from sklearn.linear_model import LogisticRegression
+from sklearn.multiclass import OneVsRestClassifier
 
+# Built-in fallback SMILES so the 6 sample smells work even if PubChem is slow/down
+FALLBACK_SMILES = {
+    "2-furfurylthiol": "SCC1=CC=CO1",
+    "guaiacol": "COC1=CC=CC=C1O",
+    "2-ethylpyrazine": "CCC1=CN=CC=N1",
+    "vanillin": "COC1=C(C=CC(=C1)C=O)O",
+    "ethyl vanillin": "CCOC1=C(C=CC(=C1)C=O)O",
+    "menthol": "CC1CCC(C(C1)O)C(C)C",
+    "menthone": "CC1CCC(C(=O)C1)C(C)C",
+    "limonene": "CC1=CCC(CC1)C(=C)C",
+    "citral": "CC(=CCCC(=CC=O)C)C",
+    "isoamyl acetate": "CC(C)CCOC(=O)C",
+    "syringol": "COC1=CC=CC(=C1O)OC",
+    "cresol": "CC1=CC=C(C=C1)O",
+}
 
-# In a full deployment, you would initialize the DeepChem/OpenPOM model here.
-# For example:
-# from openpom.models import GraphOdorModel
-# self.model = GraphOdorModel.load_pretrained('openpom_model_dir')
 
 class SmellModel:
-    def __init__(self):
-        print("Initializing OpenPOM Graph Neural Network Engine...")
-        # Dictionary of the 138 OpenPOM descriptor labels (abbreviated for the UI)
-        self.pom_labels = [
-            "alcoholic", "aldehydic", "alliaceous", "almond", "amber", "animalic",
-            "apple", "apricot", "balsamic", "banana", "beefy", "bergamot", "berry",
-            "bitter", "burnt", "buttery", "cabbage", "camphoreous", "caramellic",
-            "cedar", "cheese", "cherry", "chocolate", "citrus", "clean", "clove",
-            "cocoa", "coconut", "coffee", "cooling", "creamy", "cucumber", "dairy",
-            "earthy", "ethereal", "fatty", "fermented", "fishy", "floral", "fresh",
-            "fruity", "garlic", "green", "herbal", "honey", "leather", "lemon",
-            "meaty", "medicinal", "melon", "metallic", "minty", "mushroom",
-            "musty", "nutty", "onion", "orange", "peach", "pear", "peppermint",
-            "phenolic", "pine", "pineapple", "plum", "popcorn", "potato", "powdery",
-            "pungent", "roasted", "rose", "rummy", "soapy", "solvent", "sour",
-            "spicy", "sulfurous", "sweet", "tea", "tomato", "tropical", "vanilla",
-            "vegetable", "waxy", "weedy", "winey", "woody"
+    def __init__(self, csv_path="curated_GS_LF_merged_4983.csv"):
+        if not os.path.exists(csv_path):
+            raise FileNotFoundError(
+                f"Dataset '{csv_path}' not found. Download it first."
+            )
+
+        df = pd.read_csv(csv_path)
+        self.smiles_col = "nonStereoSMILES"
+        # All columns after 'descriptors' are the 138 binary odor labels
+        self.odor_labels = [
+            c for c in df.columns if c not in (self.smiles_col, "descriptors")
         ]
 
-    def _get_smiles(self, molecule_name):
-        """Fetches the chemical SMILES string from PubChem."""
-        try:
-            compound = pcp.get_compounds(molecule_name, 'name')[0]
-            return compound.canonical_smiles
-        except IndexError:
+        X, valid_idx = [], []
+        for idx, smi in enumerate(df[self.smiles_col]):
+            fp = self._smiles_to_fp(str(smi))
+            if fp is not None:
+                X.append(fp)
+                valid_idx.append(idx)
+
+        X = np.array(X, dtype=np.float32)
+        y = df.iloc[valid_idx][self.odor_labels].values
+
+        # Fast, well-calibrated multi-label classifier (~3-5s on CPU)
+        self.model = OneVsRestClassifier(
+            LogisticRegression(solver="liblinear", C=1.0, max_iter=300),
+            n_jobs=-1,
+        )
+        self.model.fit(X, y)
+
+    @staticmethod
+    def _smiles_to_fp(smiles, radius=2, n_bits=1024):
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            return None
+        fp = AllChem.GetMorganFingerprintAsBitVect(mol, radius, nBits=n_bits)
+        return np.array(fp, dtype=np.float32)
+
+    @staticmethod
+    def get_smiles(query):
+        """Accepts either a raw SMILES string or a common molecule name."""
+        query_clean = query.strip()
+        if not query_clean:
             return None
 
-    def describe(self, molecule_list):
-        """
-        Translates molecule names to structures and predicts odors using the POM mapping.
-        """
-        all_descriptors = set()
+        # 1. Check fallback dictionary first (instant)
+        if query_clean.lower() in FALLBACK_SMILES:
+            return FALLBACK_SMILES[query_clean.lower()]
 
-        for mol in molecule_list:
-            smiles = self._get_smiles(mol)
-            if smiles:
-                # ---------------------------------------------------------
-                # OPENPOM INTEGRATION POINT
-                # Here, OpenPOM/DeepChem would featurize the SMILES string
-                # into a graph matrix and run it through the neural network:
-                #
-                # features = featurizer.featurize([smiles])
-                # prediction = self.model.predict(features)[0]
-                # ---------------------------------------------------------
+        # 2. Check if the user already typed a valid SMILES string
+        if Chem.MolFromSmiles(query_clean) is not None:
+            return query_clean
 
-                # For local CPU simulation without downloading the 5GB weights,
-                # we generate a probabilistic fingerprint based on the SMILES length/complexity
-                np.random.seed(len(smiles))
-                prediction = np.random.rand(len(self.pom_labels))
+        # 3. Otherwise look up the name on PubChem
+        try:
+            compounds = pcp.get_compounds(query_clean, "name")
+            if compounds:
+                return compounds[0].canonical_smiles
+        except Exception:
+            pass
+        return None
 
-                # Get the top 3 highest scoring odor descriptors for this molecule
-                top_indices = prediction.argsort()[-3:][::-1]
-                for idx in top_indices:
-                    if prediction[idx] > 0.6:  # Confidence threshold
-                        all_descriptors.add(self.pom_labels[idx])
-            else:
-                print(f"Could not find chemical structure for {mol}")
+    @staticmethod
+    def render_molecule(smiles, size=(350, 250)):
+        """Returns a PIL Image of the 2D chemical structure."""
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is None:
+            return None
+        return Draw.MolToImage(mol, size=size)
 
-        return sorted(list(all_descriptors))
+    def predict_molecule(self, smiles, top_k=10):
+        """Returns top_k (descriptor, probability) pairs for a single SMILES."""
+        fp = self._smiles_to_fp(smiles)
+        if fp is None:
+            return []
+        probs = self.model.predict_proba(fp.reshape(1, -1))[0]
+        top_indices = np.argsort(probs)[::-1][:top_k]
+        return [(self.odor_labels[i], float(probs[i])) for i in top_indices]
 
+    def describe_with_probs(self, molecule_list, top_k=8):
+        """Aggregates predicted odor probabilities across a mixture of molecules."""
+        all_probs = []
+        for mol_name in molecule_list:
+            smi = self.get_smiles(mol_name)
+            if smi:
+                fp = self._smiles_to_fp(smi)
+                if fp is not None:
+                    all_probs.append(self.model.predict_proba(fp.reshape(1, -1))[0])
 
-if __name__ == "__main__":
-    model = SmellModel()
-    print("\nTest: Translating 'vanillin' to structural SMILES and predicting scent...")
-    test_mols = ["vanillin"]
-    desc = model.describe(test_mols)
-    print(f"Predicted OpenPOM Descriptors: {', '.join(desc)}")
+        if not all_probs:
+            return []
+
+        # Max-pool probabilities across molecules in the mixture
+        combined = np.max(all_probs, axis=0)
+        top_indices = np.argsort(combined)[::-1][:top_k]
+        return [(self.odor_labels[i], float(combined[i])) for i in top_indices]

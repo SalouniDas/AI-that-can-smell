@@ -1,6 +1,7 @@
-streamlit
-scikit-learn
+streamlit<2.0
+scikit-learn<2.0
 numpy
 pandas
 pubchempy
 rdkit
+pillow
