@@ -19,7 +19,7 @@ def get_nose_model(samples_dict):
     X, y = [], []
     for label, molecules in samples_dict.items():
         for _ in range(200):
-            X.append(simulate_sensor_reading(molecules, noise_level=0.05))
+            X.append(simulate_sensor_reading(molecules, noise_level=0.60))
             y.append(label)
     clf = RandomForestClassifier(n_estimators=100, random_state=42)
     clf.fit(X, y)
