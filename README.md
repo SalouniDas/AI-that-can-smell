@@ -1,62 +1,47 @@
 <div align="center">
   <h1>👃 AI That Can Smell</h1>
-  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=24&pause=1000&color=FF4B4B&center=true&vCenter=true&width=800&lines=Building+an+AI+Nose;Simulated+Gas+Sensors+%26+Molecular+GNNs;Powered+by+OpenPOM%2C+Streamlit+%26+Scikit-Learn" alt="Typing SVG" />
+  <img src="https://readme-typing-svg.demolab.com?font=Fira+Code&size=24&pause=1000&color=FF4B4B&center=true&vCenter=true&width=800&lines=Simulated+8-Channel+Electronic+Nose;Real+OpenPOM+Molecular+Odor+Predictor;RDKit+Fingerprints+%2B+2D+Structure+Visualizer" alt="Typing SVG" />
 
-  **A molecular machine learning pipeline that simulates an electronic nose to predict and describe scents.**
+  **An end-to-end olfactory machine learning app combining a simulated 8-channel gas sensor array with a real 138-odor molecular predictor trained on 4,983 perfume-labeled molecules.**
 
-  • **[View Live Application](https://your-streamlit-app-link-here.streamlit.app/)** • **[Report a Bug](https://github.com/your-username/ai-that-can-smell/issues)** •
+  • **[View Live Application](https://ai-that-can-smell.streamlit.app/)** • **[Report a Bug](https://github.com/SalouniDas/AI-that-can-smell/issues)** •
 </div>
 
 ---
 
 ## 📖 Overview
-This project simulates an end-to-end "electronic nose." It reads the chemical structure of molecules (SMILES strings), simulates how an array of generic gas sensors would react to those fragments, and uses a trained Random Forest classifier to identify the scent. Finally, it uses the **OpenPOM** (Principal Odor Map) architecture to translate the chemical fragments into human-readable scent descriptors.
-
-It runs locally in minutes on any laptop CPU without requiring dedicated GPU hardware or physical gas sensors.
+This project bridges two sides of computational olfaction in one interactive web application:
+1. **Simulated E-Nose (`👃 Simulated E-Nose`):** Simulates an 8-channel gas sensor array with an interactive **Sensor Noise Level** slider, classifies the scent using a Random Forest model, and predicts its full aroma probability profile.
+2. **Molecule Smell Explorer (`🧪 Molecule Smell Explorer`):** Accepts **any molecule name** (e.g., `vanillin`, `eugenol`, `limonene`, `caffeine`) or **SMILES string**, renders its **2D chemical structure** via RDKit, and predicts its top 10 odor descriptors using a multi-label classifier trained on the curated OpenPOM dataset.
 
 ## 🛠️ Tech Stack
-* **Machine Learning:** `scikit-learn` (Random Forest Classifier)
-* **Chemical Informatics:** `pubchempy`, `rdkit` (SMILES structural mapping)
-* **Neural Architecture:** OpenPOM / DeepChem (simulated for CPU)
-* **Frontend:** `streamlit`
-* **Data Processing:** `numpy`, `pandas`
+* **Cheminformatics & Visualization:** `rdkit` (1,024-bit Morgan Fingerprints & 2D structure rendering), `pubchempy`, `pillow`
+* **Machine Learning:** `scikit-learn` (One-vs-Rest Logistic Regression for 138-odor prediction; Random Forest for E-Nose classification)
+* **Dataset:** Curated OpenPOM dataset (`curated_GS_LF_merged_4983.csv` — 4,983 molecules, 138 odor labels)
+* **Web App & Deployment:** `streamlit` (with `@st.cache_resource` for fast, version-safe cloud inference)
 
-## 🚀 Local Installation & Setup
+## 🚀 Local Setup & Run
 
 1. **Clone the repository:**
    ```bash
-   git clone [https://github.com/your-username/ai-that-can-smell.git](https://github.com/your-username/ai-that-can-smell.git)
-   cd ai-that-can-smell
+   git clone [https://github.com/SalouniDas/AI-that-can-smell.git](https://github.com/SalouniDas/AI-that-can-smell.git)
+   cd AI-that-can-smell
+   ```
    
-Create a virtual environment:
+2. **Create and activate a virtual environment:**
+   ```bash
+   python -m venv .venv
+   .\.venv\Scripts\activate      # Windows
+   # source .venv/bin/activate   # macOS / Linux
+   ```
 
-Bash
-python -m venv .venv
-source .venv/bin/activate  # On Windows use: .venv\Scripts\activate
-Install dependencies:
+3. **Install dependencies and launch:**
+   ```bash
+   pip install -r requirements.txt
+   streamlit run app.py
+   ```
 
-Bash
-pip install -r requirements.txt
-🧠 Training & Execution
-1. Train the Electronic Nose
-Generate synthetic molecular data and train the classifier by running:
+## 🙏 Acknowledgments
+Built on the curated dataset from OpenPOM (MIT License), an open-source rebuild of Google Research's Principal Odor Map (Lee et al., A principal odor map unifies diverse tasks in olfactory perception, Science, 2023).
 
-Bash
-python train_nose.py
-(This generates the nose_model.pkl file used by the application).
-
-2. Launch the Web App
-Start the Streamlit interface to interact with the pipeline:
-
-Bash
-streamlit run app.py
-⚠️ Notes on Hardware
-The full OpenPOM model requires PyTorch and DeepChem with weights totaling ~5GB. To ensure this project runs instantly on standard laptops or free-tier Streamlit Cloud servers without memory timeouts, the Graph Neural Network integration point in smell_model.py utilizes a probabilistic structural simulator.
-
-🙏 Acknowledgments
-The foundational research and dataset structure for this project are based on the OpenPOM framework (MIT License), an open-source rebuild of Google's smell research (Lee et al., A principal odor map unifies diverse tasks in olfactory perception, Science, 2023).
-
-
-### Important Formatting Notes
-1. **Change the URL:** Make sure to replace `[https://your-streamlit-app-link-here.streamlit.app/](https://your-streamlit-app-link-here.streamlit.app/)` with the actual URL Streamlit gave you[cite: 2].
-2. **Update the GitHub Links:** Replace `your-username` and `ai-that-can-smell` in the "Report a Bug" link and the `git clone` command with your actual GitHub username and repository name.
+---

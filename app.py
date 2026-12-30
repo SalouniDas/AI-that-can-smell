@@ -4,6 +4,7 @@ import streamlit as st
 from sklearn.ensemble import RandomForestClassifier
 from sensor import simulate_sensor_reading
 from smell_model import SmellModel
+from sklearn.ensemble import RandomForestClassifier
 
 st.set_page_config(page_title="AI That Can Smell", page_icon="👃", layout="wide")
 st.title("👃 AI That Can Smell")
