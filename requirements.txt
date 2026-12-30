@@ -5,3 +5,4 @@ pandas
 pubchempy
 rdkit
 pillow
+plotly

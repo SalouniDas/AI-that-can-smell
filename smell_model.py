@@ -5,6 +5,8 @@ import pubchempy as pcp
 from rdkit import Chem
 from rdkit.Chem import AllChem, Draw
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import roc_auc_score
+from sklearn.model_selection import train_test_split
 from sklearn.multiclass import OneVsRestClassifier
 
 # Built-in fallback SMILES so the 6 sample smells work even if PubChem is slow/down
@@ -48,12 +50,29 @@ class SmellModel:
         X = np.array(X, dtype=np.float32)
         y = df.iloc[valid_idx][self.odor_labels].values
 
+        # 80/20 holdout split to measure real generalization on unseen molecules
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.2, random_state=42
+        )
+
         # Fast, well-calibrated multi-label classifier (~3-5s on CPU)
         self.model = OneVsRestClassifier(
             LogisticRegression(solver="liblinear", C=1.0, max_iter=300),
             n_jobs=-1,
         )
-        self.model.fit(X, y)
+        self.model.fit(X_train, y_train)
+
+        # Evaluate on the 20% holdout set
+        y_probs = self.model.predict_proba(X_test)
+        valid_aucs = []
+        for i in range(y_test.shape[1]):
+            if len(np.unique(y_test[:, i])) == 2:
+                valid_aucs.append(roc_auc_score(y_test[:, i], y_probs[:, i]))
+
+        self.macro_roc_auc = float(np.mean(valid_aucs))
+        self.micro_roc_auc = float(roc_auc_score(y_test, y_probs, average="micro"))
+        self.n_train = len(X_train)
+        self.n_test = len(X_test)
 
     @staticmethod
     def _smiles_to_fp(smiles, radius=2, n_bits=1024):
